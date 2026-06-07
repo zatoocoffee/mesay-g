@@ -1,0 +1,145 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  name      String
+  password  String
+  role      Role       @default(STAFF)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  inventory    Inventory[]
+  sales        Sale[]
+  production   Production[]
+  recipes      Recipe[]
+}
+
+enum Role {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+model Inventory {
+  id          String    @id @default(cuid())
+  name        String
+  sku         String    @unique
+  category    String
+  quantity    Int
+  unit        String
+  cost        Float
+  sellingPrice Float
+  reorderLevel Int
+  supplier    String?
+  createdBy   String
+  user        User      @relation(fields: [createdBy], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  recipeItems RecipeItem[]
+  productionItems ProductionItem[]
+}
+
+model Recipe {
+  id          String    @id @default(cuid())
+  name        String
+  description String?
+  yield       Int
+  cost        Float
+  sellingPrice Float
+  createdBy   String
+  user        User      @relation(fields: [createdBy], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  items       RecipeItem[]
+  productions Production[]
+}
+
+model RecipeItem {
+  id          String    @id @default(cuid())
+  recipeId    String
+  recipe      Recipe    @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  inventoryId String
+  inventory   Inventory @relation(fields: [inventoryId], references: [id])
+  quantity    Float
+
+  @@unique([recipeId, inventoryId])
+}
+
+model Production {
+  id          String    @id @default(cuid())
+  recipeId    String
+  recipe      Recipe    @relation(fields: [recipeId], references: [id])
+  batchSize   Int
+  status      ProductionStatus @default(PLANNED)
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdBy   String
+  user        User      @relation(fields: [createdBy], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  items       ProductionItem[]
+  sales       Sale[]
+}
+
+enum ProductionStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model ProductionItem {
+  id          String    @id @default(cuid())
+  productionId String
+  production  Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  inventoryId String
+  inventory   Inventory @relation(fields: [inventoryId], references: [id])
+  quantity    Float
+
+  @@unique([productionId, inventoryId])
+}
+
+model Sale {
+  id          String    @id @default(cuid())
+  productionId String
+  production  Production @relation(fields: [productionId], references: [id])
+  quantity    Int
+  unitPrice   Float
+  totalAmount Float
+  paymentMethod String
+  status      SaleStatus @default(COMPLETED)
+  createdBy   String
+  user        User      @relation(fields: [createdBy], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+enum SaleStatus {
+  PENDING
+  COMPLETED
+  RETURNED
+}
+
+model FinancialReport {
+  id          String    @id @default(cuid())
+  month       Int
+  year        Int
+  totalRevenue Float
+  totalCost   Float
+  profit      Float
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([month, year])
+}
